@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔍 Diagnostic Complet - BoatRental</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 32px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 16px;
+    }
+    .section {
+      margin: 30px 0;
+      padding: 20px;
+      border-radius: 10px;
+      background: #f8f9fa;
+    }
+    .section h2 {
+      color: #444;
+      margin-bottom: 15px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .status {
+      padding: 12px 16px;
+      margin: 8px 0;
+      border-radius: 8px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .success {
+      background: #d4edda;
+      color: #155724;
+      border-left: 4px solid #28a745;
+    }
+    .error {
+      background: #f8d7da;
+      color: #721c24;
+      border-left: 4px solid #dc3545;
+    }
+    .info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border-left: 4px solid #17a2b8;
+    }
+    .warning {
+      background: #fff3cd;
+      color: #856404;
+      border-left: 4px solid #ffc107;
+    }
+    .boat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .boat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      transition: transform 0.2s;
+    }
+    .boat-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    }
+    .boat-card h3 {
+      color: #333;
+      margin-bottom: 12px;
+      font-size: 18px;
+    }
+    .boat-card p {
+      color: #666;
+      font-size: 14px;
+      margin: 6px 0;
+    }
+    .boat-card .price {
+      color: #28a745;
+      font-weight: bold;
+      font-size: 20px;
+      margin-top: 10px;
+    }
+    pre {
+      background: #282c34;
+      color: #abb2bf;
+      padding: 15px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #3498db;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+      margin-left: 10px;
+    }
+    .badge.approved { background: #d4edda; color: #155724; }
+    .badge.pending { background: #fff3cd; color: #856404; }
+    .badge.rejected { background: #f8d7da; color: #721c24; }
+    .test-group {
+      margin-top: 15px;
+    }
+    .metric {
+      display: inline-block;
+      background: white;
+      padding: 15px 25px;
+      border-radius: 8px;
+      margin: 10px 10px 10px 0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .metric-value {
+      font-size: 32px;
+      font-weight: bold;
+      color: #667eea;
+    }
+    .metric-label {
+      font-size: 14px;
+      color: #666;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔍 Diagnostic Complet BoatRental</h1>
+    <p class="subtitle">Analyse détaillée de tous les composants du système</p>
+
+    <div class="section">
+      <h2>📊 Métriques Rapides</h2>
+      <div id="metrics"></div>
+    </div>
+
+    <div class="section">
+      <h2>🔌 1. Connexion Supabase</h2>
+      <div id="connection"></div>
+    </div>
+
+    <div class="section">
+      <h2>🚤 2. Base de Données - Table boats</h2>
+      <div id="boats-test"></div>
+    </div>
+
+    <div class="section">
+      <h2>👥 3. Tables Utilisateurs</h2>
+      <div id="users-test"></div>
+    </div>
+
+    <div class="section">
+      <h2>📋 4. Autres Tables</h2>
+      <div id="other-tables"></div>
+    </div>
+
+    <div class="section">
+      <h2>🎨 5. Aperçu des Bateaux</h2>
+      <div id="boats-preview"></div>
+    </div>
+
+    <div class="section">
+      <h2>🔐 6. Politiques RLS</h2>
+      <div id="rls-test"></div>
+    </div>
+
+    <div class="section">
+      <h2>⚙️ 7. Configuration Environnement</h2>
+      <div id="env-test"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    const SUPABASE_URL = 'https://xqixllbgxyhbtchaaeys.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhxaXhsbGJneHloYnRjaGFhZXlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc1NTA0ODAsImV4cCI6MjA4MzEyNjQ4MH0.DXBFeVH-AdQWlIkHlELRPSfpXcnQHZ90X9JmdtP8afU';
+
+    const metrics = {};
+
+    function addStatus(elementId, message, type) {
+      const div = document.createElement('div');
+      div.className = `status ${type}`;
+      div.innerHTML = message;
+      document.getElementById(elementId).appendChild(div);
+    }
+
+    function addMetric(label, value) {
+      const metricsDiv = document.getElementById('metrics');
+      const metric = document.createElement('div');
+      metric.className = 'metric';
+      metric.innerHTML = `
+        <div class="metric-value">${value}</div>
+        <div class="metric-label">${label}</div>
+      `;
+      metricsDiv.appendChild(metric);
+    }
+
+    async function runDiagnostics() {
+      console.log('🚀 Démarrage des diagnostics...');
+
+      // 1. Test connexion
+      addStatus('connection', '<span class="spinner"></span> Initialisation du client Supabase...', 'info');
+
+      let supabase;
+      try {
+        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        addStatus('connection', '✅ Client Supabase créé avec succès', 'success');
+        addStatus('connection', `📡 URL: <strong>${SUPABASE_URL}</strong>`, 'info');
+      } catch (error) {
+        addStatus('connection', `❌ Erreur création client: ${error.message}`, 'error');
+        return;
+      }
+
+      // 2. Test table boats
+      addStatus('boats-test', '<span class="spinner"></span> Récupération des bateaux...', 'info');
+
+      try {
+        const { data: boats, error, count } = await supabase
+          .from('boats')
+          .select('*', { count: 'exact' });
+
+        if (error) {
+          addStatus('boats-test', `❌ Erreur: ${error.message}`, 'error');
+          addStatus('boats-test', `<pre>${JSON.stringify(error, null, 2)}</pre>`, 'error');
+        } else {
+          metrics.totalBoats = boats.length;
+          const approved = boats.filter(b => b.status === 'approved').length;
+          const pending = boats.filter(b => b.status === 'pending').length;
+          const rejected = boats.filter(b => b.status === 'rejected').length;
+
+          addStatus('boats-test', `✅ ${boats.length} bateaux trouvés`, 'success');
+          addStatus('boats-test',
+            `📊 Status: <span class="badge approved">${approved} approuvés</span> <span class="badge pending">${pending} en attente</span> <span class="badge rejected">${rejected} rejetés</span>`,
+            'info'
+          );
+
+          metrics.approvedBoats = approved;
+
+          // Afficher les bateaux
+          const boatsDiv = document.getElementById('boats-preview');
+          const grid = document.createElement('div');
+          grid.className = 'boat-grid';
+
+          boats.slice(0, 6).forEach(boat => {
+            const card = document.createElement('div');
+            card.className = 'boat-card';
+            card.innerHTML = `
+              <h3>${boat.name}</h3>
+              <p><strong>Type:</strong> ${boat.boat_type}</p>
+              <p><strong>Lieu:</strong> ${boat.location}</p>
+              <p><strong>Capacité:</strong> ${boat.capacity} pers.</p>
+              <p><strong>Caution:</strong> ${boat.deposit}€</p>
+              <p class="price">${boat.price_per_day}€/jour</p>
+              <span class="badge ${boat.status}">${boat.status}</span>
+            `;
+            grid.appendChild(card);
+          });
+
+          boatsDiv.appendChild(grid);
+        }
+      } catch (error) {
+        addStatus('boats-test', `❌ Exception: ${error.message}`, 'error');
+        console.error(error);
+      }
+
+      // 3. Test tables utilisateurs
+      addStatus('users-test', '<span class="spinner"></span> Vérification des tables utilisateurs...', 'info');
+
+      try {
+        const [ownersResult, clientsResult] = await Promise.all([
+          supabase.from('owners').select('id', { count: 'exact', head: true }),
+          supabase.from('clients').select('id', { count: 'exact', head: true })
+        ]);
+
+        if (ownersResult.error) {
+          addStatus('users-test', `❌ Erreur table owners: ${ownersResult.error.message}`, 'error');
+        } else {
+          addStatus('users-test', `✅ Table owners: ${ownersResult.count || 0} propriétaires`, 'success');
+          metrics.owners = ownersResult.count || 0;
+        }
+
+        if (clientsResult.error) {
+          addStatus('users-test', `❌ Erreur table clients: ${clientsResult.error.message}`, 'error');
+        } else {
+          addStatus('users-test', `✅ Table clients: ${clientsResult.count || 0} clients`, 'success');
+          metrics.clients = clientsResult.count || 0;
+        }
+      } catch (error) {
+        addStatus('users-test', `❌ Exception: ${error.message}`, 'error');
+      }
+
+      // 4. Test autres tables
+      const otherTables = ['bookings', 'reviews', 'messages'];
+      for (const table of otherTables) {
+        try {
+          const { count, error } = await supabase
+            .from(table)
+            .select('id', { count: 'exact', head: true });
+
+          if (error) {
+            addStatus('other-tables', `⚠️ Table ${table}: ${error.message}`, 'warning');
+          } else {
+            addStatus('other-tables', `✅ Table ${table}: ${count || 0} entrées`, 'success');
+            metrics[table] = count || 0;
+          }
+        } catch (error) {
+          addStatus('other-tables', `❌ Exception ${table}: ${error.message}`, 'error');
+        }
+      }
+
+      // 5. Test RLS
+      addStatus('rls-test', '<span class="spinner"></span> Test des politiques RLS...', 'info');
+
+      try {
+        const { data: publicBoats, error: publicError } = await supabase
+          .from('boats')
+          .select('id')
+          .eq('status', 'approved')
+          .limit(1);
+
+        if (publicError) {
+          addStatus('rls-test', `❌ Accès public refusé: ${publicError.message}`, 'error');
+        } else if (publicBoats && publicBoats.length > 0) {
+          addStatus('rls-test', '✅ Politique RLS publique fonctionne (bateaux approuvés visibles)', 'success');
+        } else {
+          addStatus('rls-test', '⚠️ Aucun bateau approuvé visible publiquement', 'warning');
+        }
+
+        const { data: session } = await supabase.auth.getSession();
+        if (session.session) {
+          addStatus('rls-test', '✅ Utilisateur connecté détecté', 'success');
+        } else {
+          addStatus('rls-test', 'ℹ️ Mode non authentifié (normal pour visiteur)', 'info');
+        }
+      } catch (error) {
+        addStatus('rls-test', `❌ Exception RLS: ${error.message}`, 'error');
+      }
+
+      // 6. Configuration
+      addStatus('env-test', `✅ SUPABASE_URL configuré`, 'success');
+      addStatus('env-test', `✅ SUPABASE_ANON_KEY configuré`, 'success');
+      addStatus('env-test', `📍 Projet ID: <strong>${SUPABASE_URL.split('//')[1].split('.')[0]}</strong>`, 'info');
+
+      // Métriques finales
+      addMetric('Bateaux Totaux', metrics.totalBoats || 0);
+      addMetric('Bateaux Approuvés', metrics.approvedBoats || 0);
+      addMetric('Propriétaires', metrics.owners || 0);
+      addMetric('Clients', metrics.clients || 0);
+      addMetric('Réservations', metrics.bookings || 0);
+      addMetric('Avis', metrics.reviews || 0);
+
+      console.log('✅ Diagnostics terminés', metrics);
+    }
+
+    runDiagnostics();
+  </script>
+</body>
+</html>

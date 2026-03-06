@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Connexion Supabase</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .status {
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 5px;
+      font-weight: bold;
+    }
+    .success { background: #d4edda; color: #155724; }
+    .error { background: #f8d7da; color: #721c24; }
+    .info { background: #d1ecf1; color: #0c5460; }
+    .boat-card {
+      background: white;
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    pre {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 5px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔍 Test de Connexion Supabase</h1>
+  <div id="results"></div>
+
+  <script type="module">
+    const SUPABASE_URL = 'https://xqixllbgxyhbtchaaeys.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhxaXhsbGJneHloYnRjaGFhZXlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc1NTA0ODAsImV4cCI6MjA4MzEyNjQ4MH0.DXBFeVH-AdQWlIkHlELRPSfpXcnQHZ90X9JmdtP8afU';
+
+    const results = document.getElementById('results');
+
+    function addStatus(message, type) {
+      const div = document.createElement('div');
+      div.className = `status ${type}`;
+      div.innerHTML = message;
+      results.appendChild(div);
+    }
+
+    async function testConnection() {
+      addStatus('�� Démarrage des tests...', 'info');
+
+      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+      addStatus('✅ Client Supabase créé avec succès', 'success');
+      addStatus(`📡 URL: ${SUPABASE_URL}`, 'info');
+
+      try {
+        const { data: boats, error } = await supabase
+          .from('boats')
+          .select('*')
+          .eq('status', 'approved')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          addStatus(`❌ Erreur lors de la récupération: ${error.message}`, 'error');
+          addStatus(`<pre>${JSON.stringify(error, null, 2)}</pre>`, 'error');
+          return;
+        }
+
+        if (!boats || boats.length === 0) {
+          addStatus('⚠️ Aucun bateau trouvé dans la base de données', 'error');
+          return;
+        }
+
+        addStatus(`✅ ${boats.length} bateaux récupérés avec succès !`, 'success');
+
+        boats.forEach((boat, index) => {
+          const div = document.createElement('div');
+          div.className = 'boat-card';
+          div.innerHTML = `
+            <h3>${index + 1}. ${boat.name}</h3>
+            <p><strong>Type:</strong> ${boat.boat_type}</p>
+            <p><strong>Lieu:</strong> ${boat.location}</p>
+            <p><strong>Prix/jour:</strong> ${boat.price_per_day}€</p>
+            <p><strong>Caution (deposit):</strong> ${boat.deposit}€</p>
+            <p><strong>Status:</strong> ${boat.status}</p>
+            <p><strong>Capacité:</strong> ${boat.capacity} personnes</p>
+          `;
+          results.appendChild(div);
+        });
+
+      } catch (err) {
+        addStatus(`❌ Exception: ${err.message}`, 'error');
+        console.error(err);
+      }
+
+      const { data: authData } = await supabase.auth.getSession();
+      if (authData.session) {
+        addStatus('✅ Utilisateur connecté', 'success');
+      } else {
+        addStatus('ℹ️ Aucun utilisateur connecté (mode public)', 'info');
+      }
+    }
+
+    testConnection();
+  </script>
+</body>
+</html>

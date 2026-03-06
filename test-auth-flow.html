@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test d'Authentification - Location Bateau</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .test-section {
+      background: white;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    .success {
+      background: #10b981;
+      color: white;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+    .error {
+      background: #ef4444;
+      color: white;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+    .info {
+      background: #f3f4f6;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔐 Test d'Authentification & Réservation</h1>
+
+  <div class="test-section">
+    <h2>1. Configuration Supabase</h2>
+    <div id="config-status">Vérification...</div>
+  </div>
+
+  <div class="test-section">
+    <h2>2. Inscription Client Test</h2>
+    <input type="email" id="signup-email" placeholder="Email" value="test-client@example.com">
+    <input type="password" id="signup-password" placeholder="Mot de passe" value="TestPassword123!">
+    <input type="text" id="signup-name" placeholder="Nom complet" value="Client Test">
+    <button onclick="testSignup()">Créer un compte client</button>
+    <div id="signup-result"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>3. Connexion</h2>
+    <input type="email" id="login-email" placeholder="Email" value="test-client@example.com">
+    <input type="password" id="login-password" placeholder="Mot de passe" value="TestPassword123!">
+    <button onclick="testLogin()">Se connecter</button>
+    <div id="login-result"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>4. Vérifier Session Active</h2>
+    <button onclick="checkSession()">Vérifier la session</button>
+    <div id="session-result"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>5. Tester Politique RLS Bookings</h2>
+    <button onclick="testBookingInsert()">Créer une réservation test</button>
+    <div id="booking-result"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>6. Tester Edge Function create-booking-checkout</h2>
+    <button onclick="testEdgeFunction()">Appeler la fonction</button>
+    <div id="edge-result"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://pllwlrulnlgtfjmxbsfi.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsbHdscnVsbmxndGZqbXhic2ZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzNTU5NzQsImV4cCI6MjA4MzkzMTk3NH0.CWK-qARWg0pBtNxqtsB8VZKhDRwm9DhrHK8AeyK9xS4';
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // 1. Vérifier la configuration
+    (async () => {
+      const configDiv = document.getElementById('config-status');
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        configDiv.innerHTML = `<div class="success">✓ Connexion à Supabase réussie</div>
+          <div class="info">URL: ${SUPABASE_URL}<br>Session active: ${data.session ? 'Oui' : 'Non'}</div>`;
+      } catch (error) {
+        configDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+      }
+    })();
+
+    // 2. Test d'inscription
+    async function testSignup() {
+      const email = document.getElementById('signup-email').value;
+      const password = document.getElementById('signup-password').value;
+      const fullName = document.getElementById('signup-name').value;
+      const resultDiv = document.getElementById('signup-result');
+
+      resultDiv.innerHTML = '<div class="info">Création du compte...</div>';
+
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              role: 'client',
+              full_name: fullName,
+            }
+          }
+        });
+
+        if (error) throw error;
+
+        if (data.user) {
+          // Créer le profil client
+          const { error: profileError } = await supabase
+            .from('clients')
+            .insert({
+              id: data.user.id,
+              email: data.user.email,
+              full_name: fullName,
+              phone: '',
+            });
+
+          if (profileError && !profileError.message.includes('duplicate')) {
+            console.warn('Profil client non créé:', profileError);
+          }
+
+          resultDiv.innerHTML = `<div class="success">✓ Compte créé avec succès</div>
+            <div class="info">
+              User ID: ${data.user.id}<br>
+              Email: ${data.user.email}<br>
+              Confirmé: ${data.user.email_confirmed_at ? 'Oui' : 'Non'}<br>
+              Session: ${data.session ? 'Active' : 'Inactive'}
+            </div>`;
+        }
+      } catch (error) {
+        resultDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+      }
+    }
+
+    // 3. Test de connexion
+    async function testLogin() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      const resultDiv = document.getElementById('login-result');
+
+      resultDiv.innerHTML = '<div class="info">Connexion en cours...</div>';
+
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) throw error;
+
+        resultDiv.innerHTML = `<div class="success">✓ Connexion réussie</div>
+          <div class="info">
+            User ID: ${data.user.id}<br>
+            Email: ${data.user.email}<br>
+            Access Token: ${data.session.access_token.substring(0, 50)}...<br>
+            Expire à: ${new Date(data.session.expires_at * 1000).toLocaleString()}
+          </div>`;
+      } catch (error) {
+        resultDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+      }
+    }
+
+    // 4. Vérifier la session
+    async function checkSession() {
+      const resultDiv = document.getElementById('session-result');
+
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+
+        if (data.session) {
+          resultDiv.innerHTML = `<div class="success">✓ Session active</div>
+            <div class="info">
+              User ID: ${data.session.user.id}<br>
+              Email: ${data.session.user.email}<br>
+              Role: ${data.session.user.user_metadata?.role || 'Non défini'}<br>
+              Token valide jusqu'à: ${new Date(data.session.expires_at * 1000).toLocaleString()}
+            </div>`;
+        } else {
+          resultDiv.innerHTML = '<div class="error">✗ Aucune session active</div>';
+        }
+      } catch (error) {
+        resultDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+      }
+    }
+
+    // 5. Test de création de réservation
+    async function testBookingInsert() {
+      const resultDiv = document.getElementById('booking-result');
+      resultDiv.innerHTML = '<div class="info">Test de création de réservation...</div>';
+
+      try {
+        const { data: session } = await supabase.auth.getSession();
+        if (!session.session) {
+          throw new Error('Vous devez être connecté');
+        }
+
+        // Récupérer le premier bateau disponible
+        const { data: boats, error: boatError } = await supabase
+          .from('boats')
+          .select('id, name, price_per_day')
+          .eq('is_published', true)
+          .limit(1)
+          .maybeSingle();
+
+        if (boatError) throw boatError;
+        if (!boats) throw new Error('Aucun bateau disponible');
+
+        // Créer une réservation test
+        const { data: booking, error: bookingError } = await supabase
+          .from('bookings')
+          .insert({
+            boat_id: boats.id,
+            client_id: session.session.user.id,
+            start_date: '2026-03-15',
+            end_date: '2026-03-17',
+            total_price: boats.price_per_day * 2,
+            status: 'pending',
+            slot: 'day'
+          })
+          .select()
+          .single();
+
+        if (bookingError) throw bookingError;
+
+        resultDiv.innerHTML = `<div class="success">✓ Réservation créée avec succès</div>
+          <div class="info">
+            Booking ID: ${booking.id}<br>
+            Bateau: ${boats.name}<br>
+            Prix total: ${booking.total_price}€<br>
+            Dates: ${booking.start_date} au ${booking.end_date}<br>
+            Statut: ${booking.status}
+          </div>`;
+      } catch (error) {
+        resultDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>
+          <div class="info">${error.details || ''}</div>`;
+      }
+    }
+
+    // 6. Test de l'Edge Function
+    async function testEdgeFunction() {
+      const resultDiv = document.getElementById('edge-result');
+      resultDiv.innerHTML = '<div class="info">Appel de la fonction Edge...</div>';
+
+      try {
+        const { data: session } = await supabase.auth.getSession();
+        if (!session.session) {
+          throw new Error('Vous devez être connecté');
+        }
+
+        // Récupérer un bateau
+        const { data: boat } = await supabase
+          .from('boats')
+          .select('id, name, price_per_day')
+          .eq('is_published', true)
+          .limit(1)
+          .maybeSingle();
+
+        if (!boat) throw new Error('Aucun bateau disponible');
+
+        const functionUrl = `${SUPABASE_URL}/functions/v1/create-booking-checkout`;
+
+        const response = await fetch(functionUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.session.access_token}`,
+          },
+          body: JSON.stringify({
+            boat_id: boat.id,
+            start_date: '2026-03-15',
+            end_date: '2026-03-17',
+            total_price: boat.price_per_day * 2,
+          }),
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || 'Erreur inconnue');
+        }
+
+        resultDiv.innerHTML = `<div class="success">✓ Edge Function appelée avec succès</div>
+          <div class="info">
+            Session ID: ${result.sessionId}<br>
+            URL Stripe: ${result.url ? result.url.substring(0, 50) + '...' : 'Non fournie'}
+          </div>`;
+      } catch (error) {
+        resultDiv.innerHTML = `<div class="error">✗ Erreur: ${error.message}</div>`;
+      }
+    }
+  </script>
+</body>
+</html>
